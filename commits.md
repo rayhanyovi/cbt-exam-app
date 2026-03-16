@@ -5,7 +5,7 @@ Checklist ini dipakai untuk melacak commit per task di masing-masing repo.
 ## Root Workspace (`C:\exam`)
 
 - [x] `docs: Add workspace documentation and commit plan`
-- [ ] `feat: Add docker deployment stack`
+- [x] `feat: Add docker deployment stack`
 
 ## `cbt-exam`
 

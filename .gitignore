@@ -1,0 +1,7 @@
+.env
+tmp-*.html
+tmp-*.png
+_dashboard_rendered.html
+cbt-exam/www/moodledata/
+cbt-exam/www/moodle/config.install-generated.php
+cbt-admin-dashboard/www/cbtadmin/application/logs/

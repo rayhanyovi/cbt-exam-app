@@ -1,0 +1,153 @@
+name: cbt-server
+
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    depends_on:
+      moodle-web:
+        condition: service_healthy
+      cbtadmin-web:
+        condition: service_healthy
+    ports:
+      - "${PROXY_PORT:-80}:80"
+    restart: unless-stopped
+    volumes:
+      - ./docker/proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - cbt
+
+  moodle-web:
+    build:
+      context: ./docker/moodle-web
+    depends_on:
+      moodle-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      MOODLE_DBHOST: "${MOODLE_DBHOST:-moodle-db}"
+      MOODLE_DBPORT: "${MOODLE_DBPORT:-5432}"
+      MOODLE_DBNAME: "${MOODLE_DBNAME:-dbformoodle}"
+      MOODLE_DBUSER: "${MOODLE_DBUSER:-moodledbuser}"
+      MOODLE_DBPASS: "${MOODLE_DBPASS:-moodledbpasswrd}"
+      MOODLE_REDIS_HOST: "${MOODLE_REDIS_HOST:-redis}"
+      MOODLE_REDIS_PORT: "${MOODLE_REDIS_PORT:-6379}"
+      MOODLE_REDIS_DATABASE: "${MOODLE_REDIS_DATABASE:-0}"
+      MOODLE_DATAROOT: "${MOODLE_DATAROOT:-/home/ujian/www/moodledata}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS -o /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    volumes:
+      - ./cbt-exam/www/moodle:/var/www/moodle
+      - ./cbt-exam/www/moodledata:/home/ujian/www/moodledata
+    networks:
+      - cbt
+
+  moodle-db:
+    image: postgres:13-alpine
+    environment:
+      POSTGRES_DB: "${MOODLE_DBNAME:-dbformoodle}"
+      POSTGRES_USER: "${MOODLE_DBUSER:-moodledbuser}"
+      POSTGRES_PASSWORD: "${MOODLE_DBPASS:-moodledbpasswrd}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    volumes:
+      - moodle-postgres-data:/var/lib/postgresql/data
+    networks:
+      - cbt
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    volumes:
+      - moodle-redis-data:/data
+    networks:
+      - cbt
+
+  cbtadmin-db:
+    image: mariadb:10.6
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    environment:
+      MARIADB_DATABASE: "${CBTADMIN_DB_NAME:-cbtadmin}"
+      MARIADB_USER: "${CBTADMIN_DB_USER:-cbtadmin}"
+      MARIADB_PASSWORD: "${CBTADMIN_DB_PASSWORD:-cbtadmin_pass}"
+      MARIADB_ROOT_PASSWORD: "${CBTADMIN_ROOT_PASSWORD:-root_change_me}"
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -uroot -p$$MARIADB_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    volumes:
+      - cbtadmin-mariadb-data:/var/lib/mysql
+    networks:
+      - cbt
+
+  cbtadmin-web:
+    build:
+      context: ./docker/cbtadmin-web
+    depends_on:
+      cbtadmin-db:
+        condition: service_healthy
+    environment:
+      CI_ENV: "${CBTADMIN_CI_ENV:-production}"
+      CBTADMIN_DB_HOST: "${CBTADMIN_DB_HOST:-cbtadmin-db}"
+      CBTADMIN_DB_PORT: "${CBTADMIN_DB_PORT:-3306}"
+      CBTADMIN_DB_NAME: "${CBTADMIN_DB_NAME:-cbtadmin}"
+      CBTADMIN_DB_USER: "${CBTADMIN_DB_USER:-cbtadmin}"
+      CBTADMIN_DB_PASSWORD: "${CBTADMIN_DB_PASSWORD:-cbtadmin_pass}"
+      CBTADMIN_APP_NAME: "${CBTADMIN_APP_NAME:-CBT Admin}"
+      CBTADMIN_SCHOOL_NAME: "${CBTADMIN_SCHOOL_NAME:-Server CBT}"
+      CBTADMIN_MOODLE_URL: "${CBTADMIN_MOODLE_URL:-http://localhost/}"
+      CBTADMIN_DEFAULT_ADMIN_NAME: "${CBTADMIN_DEFAULT_ADMIN_NAME:-Administrator CBT}"
+      CBTADMIN_DEFAULT_ADMIN_EMAIL: "${CBTADMIN_DEFAULT_ADMIN_EMAIL:-admin@cbt.local}"
+      CBTADMIN_DEFAULT_ADMIN_PASSWORD: "${CBTADMIN_DEFAULT_ADMIN_PASSWORD:-Admin123!Change}"
+      CBTADMIN_ENCRYPTION_KEY: "${CBTADMIN_ENCRYPTION_KEY:-change-this-cbt-admin-encryption-key}"
+      CBTADMIN_TIMEZONE: "${CBTADMIN_TIMEZONE:-Asia/Jakarta}"
+      MOODLE_DBHOST: "${MOODLE_DBHOST:-moodle-db}"
+      MOODLE_DBPORT: "${MOODLE_DBPORT:-5432}"
+      MOODLE_DBNAME: "${MOODLE_DBNAME:-dbformoodle}"
+      MOODLE_DBUSER: "${MOODLE_DBUSER:-moodledbuser}"
+      MOODLE_DBPASS: "${MOODLE_DBPASS:-moodledbpasswrd}"
+      MOODLE_DBPREFIX: "${MOODLE_DBPREFIX:-mdl_}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS -o /dev/null http://127.0.0.1/cbtadmin/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    volumes:
+      - ./cbt-admin-dashboard/www/cbtadmin:/var/www/html/cbtadmin
+      - ./cbt-exam/www/moodle:/home/ujian/www/moodle:ro
+      - ./cbt-exam/www/moodledata:/home/ujian/www/moodledata
+    networks:
+      - cbt
+
+networks:
+  cbt:
+    driver: bridge
+
+volumes:
+  moodle-postgres-data:
+  moodle-redis-data:
+  cbtadmin-mariadb-data:

@@ -9,7 +9,7 @@ Checklist ini dipakai untuk melacak commit per task di masing-masing repo.
 
 ## `cbt-exam`
 
-- [ ] `docs: Add Moodle project overview`
+- [x] `docs: Add Moodle project overview`
 - [ ] `feat: Add Docker-aware Moodle bridge setup`
 
 ## `cbt-admin-dashboard`

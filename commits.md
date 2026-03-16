@@ -16,7 +16,7 @@ Checklist ini dipakai untuk melacak commit per task di masing-masing repo.
 
 - [x] `docs: Add admin reconstruction notes`
 - [x] `feat: Rebuild CBT admin operational backend`
-- [ ] `ui: Restore legacy-inspired admin interface`
+- [x] `ui: Restore legacy-inspired admin interface`
 
 ## Notes
 

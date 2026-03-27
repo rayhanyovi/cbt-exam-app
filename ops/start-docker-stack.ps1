@@ -48,6 +48,7 @@ try {
         $env:PROXY_PORT = "$Port"
     }
 
+    & "$PSScriptRoot\git-pull-before-build.ps1" -SkipIfDisabled
     docker compose up -d --build
 }
 finally {

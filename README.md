@@ -30,6 +30,12 @@ Atau lewat helper:
 powershell -ExecutionPolicy Bypass -File .\ops\start-docker-stack.ps1 -Port 8080
 ```
 
+Kalau mau stack otomatis jalan saat Windows menyala dan tetap `git pull` dulu sebelum build:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops\install-startup-task.ps1
+```
+
 ## Catatan repo
 
 - Root `C:\exam` dipakai sebagai repo payung untuk infra dan dokumentasi workspace.

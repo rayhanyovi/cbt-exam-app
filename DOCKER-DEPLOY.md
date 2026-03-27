@@ -44,9 +44,6 @@ GIT_PULL_REMOTE=origin
 GIT_PULL_BRANCH=main
 GIT_PULL_STRATEGY=--ff-only
 GIT_PULL_ALLOW_DIRTY=false
-GIT_SSH_KEY_PATH=C:\keys\cbt-deploy
-GIT_SSH_KNOWN_HOSTS_PATH=C:\keys\known_hosts
-GIT_SSH_STRICT_HOST_KEY_CHECKING=accept-new
 
 MOODLE_DBHOST=moodle-db
 MOODLE_DBPORT=5432
@@ -77,8 +74,7 @@ Catatan:
 
 - Jika `GIT_AUTO_PULL_ENABLED=true`, helper `ops/start-docker-stack.ps1` akan menjalankan `git fetch` + `git pull` dulu sebelum `docker compose up -d --build`.
 - Default strategy `--ff-only` dipilih supaya update gagal kalau history divergen, jadi lebih aman untuk server lokal.
-- `GIT_SSH_KEY_PATH` opsional. Isi kalau remote GitHub memakai SSH key khusus.
-- `GIT_SSH_KNOWN_HOSTS_PATH` opsional tapi disarankan kalau ingin host verification yang eksplisit.
+- Script mengikuti credential Git yang sudah login di PC ini. Karena remote repo memakai HTTPS, paling praktis pakai Git Credential Manager / kredensial akun GitHub yang sudah tersimpan di host.
 - `MOODLE_DB*` sekarang dipakai juga oleh container admin untuk read-only bridge ke PostgreSQL Moodle.
 - `CBTADMIN_DEFAULT_ADMIN_*` dipakai untuk bootstrap akun pertama.
 - Jika database admin direset kosong, akun ini akan dibuat lagi otomatis.
@@ -111,23 +107,55 @@ Kalau masih bentrok dengan Apache host, pakai port alternatif:
 powershell -ExecutionPolicy Bypass -File .\ops\start-docker-stack.ps1 -Port 8080
 ```
 
+## Auto start saat PC menyala
+
+Kalau ingin flow ini jalan otomatis saat Windows menyala:
+
+- tunggu Docker siap
+- `git pull` dari GitHub
+- `docker compose up -d --build`
+
+pakai helper berikut:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops\install-startup-task.ps1
+```
+
+Default-nya task dibuat `AtLogOn` untuk user Windows yang sedang aktif, dengan delay `45` detik lalu menunggu Docker siap sampai `300` detik.
+
+Kalau mau task dijalankan saat boot Windows, bukan saat user login:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops\install-startup-task.ps1 -AtStartup
+```
+
+Catatan:
+
+- Mode default `AtLogOn` biasanya paling cocok kalau Docker Desktop berjalan di session user.
+- Mode `-AtStartup` lebih cocok kalau Docker engine memang sudah siap dari service host, tetapi pendaftaran task ini biasanya perlu PowerShell `Run as Administrator`.
+- Script yang dipanggil task adalah `ops/start-docker-stack-on-boot.ps1`, yang akan polling Docker dulu sebelum menjalankan `ops/start-docker-stack.ps1`.
+
+Untuk menghapus task:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops\remove-startup-task.ps1
+```
+
 ## Permission yang dibutuhkan untuk auto update
 
 Kalau ingin mode auto update aktif, host lokal ini butuh:
 
 - Read access ke folder repo lokal ini supaya bisa menjalankan `git status`, `git fetch`, dan `git pull`.
 - Write access ke working tree repo karena `git pull` akan memperbarui file source sebelum build Docker.
-- Read access ke private key yang dipakai GitHub, sesuai path pada `GIT_SSH_KEY_PATH`.
-- Read access ke file `known_hosts` kalau `GIT_SSH_KNOWN_HOSTS_PATH` dipakai.
-- Network outbound ke GitHub:
-  - port `22` untuk remote SSH seperti `git@github.com:org/repo.git`
-  - atau port `443` kalau nanti remote diganti ke HTTPS
+- Credential GitHub yang valid di host Windows ini. Bisa lewat login Git Credential Manager, GitHub Desktop, atau helper credential Git lain yang sudah tersimpan.
+- Network outbound ke GitHub port `443`, karena remote repo memakai HTTPS.
 - Permission menjalankan Docker daemon lokal untuk `docker compose up -d --build`.
+- Permission membuat Windows Scheduled Task kalau ingin auto start saat boot/login.
+- Untuk mode `-AtStartup`, biasanya perlu hak Administrator karena task dijalankan sebagai `SYSTEM`.
 
 Praktik yang disarankan:
 
-- Pakai deploy key GitHub yang read-only kalau server ini hanya perlu menarik update.
-- Jangan simpan private key di image/container. Simpan di host lalu referensikan path-nya dari `.env`.
+- Pastikan `git pull` dari terminal biasa sudah berhasil tanpa prompt login yang mengganggu sebelum dijadikan flow auto update.
 - Biarkan `GIT_PULL_ALLOW_DIRTY=false` supaya update gagal kalau ada perubahan lokal yang belum diamankan.
 
 ## Reset CBT Admin DB only

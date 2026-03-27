@@ -85,47 +85,11 @@ try {
     }
 
     $strategy = Get-EnvValue -Name 'GIT_PULL_STRATEGY' -DefaultValue '--ff-only'
-    $sshKeyPath = Get-EnvValue -Name 'GIT_SSH_KEY_PATH' -DefaultValue ''
-    $knownHostsPath = Get-EnvValue -Name 'GIT_SSH_KNOWN_HOSTS_PATH' -DefaultValue ''
-    $strictHostKeyChecking = Get-EnvValue -Name 'GIT_SSH_STRICT_HOST_KEY_CHECKING' -DefaultValue 'accept-new'
 
-    $previousGitSshCommand = $env:GIT_SSH_COMMAND
-
-    if (-not [string]::IsNullOrWhiteSpace($sshKeyPath)) {
-        if (-not (Test-Path $sshKeyPath)) {
-            throw "File SSH key tidak ditemukan: $sshKeyPath"
-        }
-
-        $sshArguments = @(
-            '-i', ('"{0}"' -f $sshKeyPath),
-            '-o', ('IdentitiesOnly=yes'),
-            '-o', ('StrictHostKeyChecking={0}' -f $strictHostKeyChecking)
-        )
-
-        if (-not [string]::IsNullOrWhiteSpace($knownHostsPath)) {
-            if (-not (Test-Path $knownHostsPath)) {
-                throw "File known_hosts tidak ditemukan: $knownHostsPath"
-            }
-
-            $sshArguments += @('-o', ('UserKnownHostsFile="{0}"' -f $knownHostsPath))
-        }
-
-        $env:GIT_SSH_COMMAND = 'ssh ' + ($sshArguments -join ' ')
-    }
-
-    try {
-        Write-Host "Sinkronisasi repo dari $remote/$branch ..."
-        git fetch $remote $branch
-        git pull $strategy $remote $branch
-    }
-    finally {
-        if ($null -ne $previousGitSshCommand) {
-            $env:GIT_SSH_COMMAND = $previousGitSshCommand
-        }
-        else {
-            Remove-Item Env:GIT_SSH_COMMAND -ErrorAction SilentlyContinue
-        }
-    }
+    Write-Host "Sinkronisasi repo dari $remote/$branch ..."
+    Write-Host 'Autentikasi mengikuti credential Git yang sudah tersedia di PC ini.'
+    git fetch $remote $branch
+    git pull $strategy $remote $branch
 }
 finally {
     Pop-Location
